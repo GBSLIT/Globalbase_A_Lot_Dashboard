@@ -198,6 +198,22 @@
             return urlParams.get(name);
         }
 
+        // ---- helper: detect likely URL and normalize ----
+        function isLikelyUrl(text) {
+            if (!text) return false;
+            const t = String(text).trim();
+            return /^(https?:\/\/|\/\/|www\.)/i.test(t) ||
+                   /drive\.google\.com/i.test(t) ||
+                   /\.pdf(\?.*)?$/i.test(t);
+        }
+        function normalizeHref(text) {
+            const t = String(text).trim();
+            if (/^(https?:\/\/|\/\/)/i.test(t)) return t;
+            if (t.startsWith('www.')) return 'https://' + t;
+            return t; // fallback (assume full link)
+        }
+        // -------------------------------------------------
+
         // Function to populate tracking details
         async function populateTrackingDetails(poNumber) {
             const ordersData = await fetchData(ORDER_RANGE);
@@ -251,7 +267,22 @@
                 trackingDetails.forEach(detail => {
                     const element = document.getElementById(detail.id);
                     if (element) {
-                        element.textContent = poTrackingData[detail.index] || '';
+                        // <-- only change: if the cell contains a link-like value, render "Open Link" anchor;
+                        // otherwise keep plain text exactly as before.
+                        const raw = poTrackingData[detail.index] || '';
+                        if (isLikelyUrl(raw)) {
+                            element.textContent = '';
+                            const a = document.createElement('a');
+                            a.href = normalizeHref(raw);
+                            a.target = '_blank';
+                            a.rel = 'noopener noreferrer';
+                            a.textContent = 'Open Link';
+                            a.style.color = 'blue';
+                            a.style.textDecoration = 'underline';
+                            element.appendChild(a);
+                        } else {
+                            element.textContent = raw;
+                        }
                     } else {
                         console.error(`Element with id ${detail.id} not found`);
                     }
